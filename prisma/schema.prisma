@@ -1,0 +1,123 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String?   // Hashed, if using credentials provider
+  name          String?
+  role          Role      @default(DOCTOR)
+  clinicName    String?
+  letterhead    Json?     // Store clinic logo, address, phone, etc. as JSON
+  patients      Patient[]
+  consultations Consultation[]
+  prescriptions Prescription[]
+  certificates  Certificate[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+enum Role {
+  DOCTOR
+  ADMIN
+}
+
+model Patient {
+  id                String         @id @default(cuid())
+  userId            String
+  user              User           @relation(fields: [userId], references: [id])
+  firstName         String
+  lastName          String
+  dateOfBirth       DateTime?
+  gender            Gender?
+  phone             String?
+  email             String?
+  address           String?
+  nationalId        String?        @unique  // CIN (Carte d'Identité Nationale) in Morocco
+
+  // --- Core Medical History (Dossier) ---
+  allergies         String?        // Store as comma-separated or JSON array
+  antecedents       String?        // Medical history (e.g., surgeries, family history)
+  chronicConditions String?        // e.g., "Diabetes Type 2, Hypertension"
+  activeMedications String?        // e.g., "Metformin 500mg, Lisinopril 10mg"
+
+  consultations     Consultation[]
+  prescriptions     Prescription[]
+  certificates      Certificate[]
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+model Consultation {
+  id          String   @id @default(cuid())
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+
+  date        DateTime @default(now())
+  notes       String?  // Rich text content from the editor
+
+  // Structured sections for the note
+  anamnese    String?
+  examenClinique String? @map("examen_clinique")
+  diagnostic  String?
+  planTherapeutique String? @map("plan_therapeutique")
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Prescription {
+  id          String   @id @default(cuid())
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+
+  date        DateTime @default(now())
+  // Store the prescription data as a flexible JSON structure
+  items       Json     // e.g., [{ drugName: "Paracetamol", dosage: "500mg", duration: "5 days", instructions: "1 tablet 3x daily" }]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Certificate {
+  id          String   @id @default(cuid())
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+
+  type        CertificateType
+  date        DateTime @default(now())
+  contentData Json?    // Flexible field for certificate-specific data
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum CertificateType {
+  MEDICAL_CERTIFICATE
+  SICK_LEAVE
+  GOOD_HEALTH_CERTIFICATE
+  FITNESS_CERTIFICATE
+  VACCINATION_CERTIFICATE
+  PRESCRIPTION_CERTIFICATE
+  SPECIALIST_REFERRAL
+  LAB_TEST_REQUISITION
+}
